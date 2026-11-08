@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Core.Abstractions;
 using Core.Domain;
@@ -9,32 +10,63 @@ using Core.Dto;
 
 namespace Core.Storage;
 
-public sealed class FileCatalogStore(string path) : ICatalogStore
+public sealed class FileCatalogStore : ICatalogStore
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-    private readonly Dictionary<string, Product> _cache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _path = Path.GetFullPath(path);
+    private readonly string _path;
+    private readonly Dictionary<string, Product> _cache = [];
     private bool _loaded;
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    public FileCatalogStore(string path)
+    {
+        _path = path ?? throw new ArgumentNullException(nameof(path));
+    }
 
     private void EnsureLoaded()
     {
         if (_loaded) return;
-        if (File.Exists(_path))
+        if (!File.Exists(_path))
         {
-            var dtos = JsonSerializer.Deserialize<List<ProductDto>>(File.ReadAllText(_path)) ?? [];
-            foreach (var dto in dtos) 
-            { 
-                var p = Product.FromDto(dto); 
-                _cache[p.Id] = p; 
+            _loaded = true;
+            return;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(_path);
+            var dtos = JsonSerializer.Deserialize<List<ProductDto>>(json, Options) ?? [];
+            _cache.Clear();
+            foreach (var dto in dtos)
+            {
+                var product = Product.Create(dto.Id ?? Guid.NewGuid().ToString("N")[..8], dto.Sku, dto.Name, dto.Unit, dto.Quantity);
+                _cache[product.Id] = product;
             }
         }
+        catch (JsonException ex)
+        {
+            throw new DomainException($"Файл {_path} пошкоджено або має некоректний JSON.", ex);
+        }
+
         _loaded = true;
     }
 
     private void Flush()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        File.WriteAllText(_path, JsonSerializer.Serialize(_cache.Values.Select(p => p.ToDto()).ToList(), Options));
+        var dtos = _cache.Values.Select(p => new ProductDto(p.Id, p.Sku, p.Name, p.Unit, p.Quantity)).ToList();
+        var tmp = _path + ".tmp";
+        
+        var dir = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
+        File.WriteAllText(tmp, JsonSerializer.Serialize(dtos, Options));
+        File.Move(tmp, _path, overwrite: true);
     }
 
     public IReadOnlyList<Product> List()
@@ -49,29 +81,25 @@ public sealed class FileCatalogStore(string path) : ICatalogStore
         return _cache.GetValueOrDefault(id);
     }
 
-    public void Add(Product item)
+    public void Add(Product product)
     {
-        ArgumentNullException.ThrowIfNull(item);
         EnsureLoaded();
-        if (_cache.ContainsKey(item.Id))
-            throw new InvalidOperationException($"Запис з id={item.Id} уже існує.");
-        
-        _cache.Add(item.Id, item);
+        _cache[product.Id] = product;
         Flush();
     }
 
-    public void Update(Product item)
+    public void Update(Product product)
     {
         EnsureLoaded();
-        _cache[item.Id] = item;
+        _cache[product.Id] = product;
         Flush();
     }
 
     public bool Remove(string id)
     {
         EnsureLoaded();
-        if (!_cache.Remove(id)) return false;
-        Flush();
-        return true;
+        var removed = _cache.Remove(id);
+        if (removed) Flush();
+        return removed;
     }
 }
