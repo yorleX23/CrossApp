@@ -160,3 +160,32 @@ dotnet test
 
 2. Запуск імпорту в CLI
 dotnet run --project src/Cli -- import
+
+
+## Лабораторна робота №9: Конфігурація, кросплатформні шляхи та Secrets
+
+У проєкті реалізовано завантаження налаштувань за допомогою `Microsoft.Extensions.Configuration` з підтримкою багатошарового перекриття (appsettings -> user-secrets -> environment variables -> CLI arguments), безпечне зберігання ключів та атомарний запис даних у форматі JSON.
+
+### Таблиця конфігураційних ключів
+
+| Ключ конфігурації | Значення за замовчуванням | Змінна середовища | Призначення |
+| :--- | :--- | :--- | :--- |
+| `EnvironmentName` | `Production` | `CROSSAPP_ENVIRONMENT` | Визначає профіль середовища для підвантаження `appsettings.{Env}.json` |
+| `Storage:DataPath` | `data` | `CROSSAPP_Storage__DataPath` або `CROSSAPP_DATA_PATH` | Каталог для збереження файлу каталогу товарів |
+| `Storage:FileName` | `items.json` | `CROSSAPP_Storage__FileName` | Назва файлу каталогу товарів |
+| `Logging:LogLevel:Default`| `Information` | `CROSSAPP_Logging__LogLevel__Default` | Мінімальний рівень логування системи |
+| `Warehouse:DefaultUnit` | `шт` | `CROSSAPP_Warehouse__DefaultUnit` | Базова одиниця вимірювання для новостворених товарів |
+| `Integration:ApiKey` | *(відсутній у файлі)* | `CROSSAPP_Integration__ApiKey` | Секретний ключ інтеграції (читається з User Secrets або змінних ОС) |
+
+### Приклади перевизначення конфігурації
+
+* **Bash (Git Bash):**
+  ```bash
+  # Перевизначення каталогу даних
+  CROSSAPP_DATA_PATH=custom_data dotnet run --project src/Cli -- export
+
+  # Перевизначення вкладеного ключа через подвійне підкреслення
+  CROSSAPP_Storage__FileName=custom_items.json dotnet run --project src/Cli -- export
+
+  # Перевизначення секрету
+  CROSSAPP_Integration__ApiKey=ci-test-key dotnet run --project src/Cli -- export
