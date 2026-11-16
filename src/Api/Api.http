@@ -1,0 +1,32 @@
+@host = http://localhost:5080
+
+### Перевірка стану
+GET {{host}}/health
+
+### 1. Отримати всі товари
+GET {{host}}/api/products
+
+### 2. Створити товар (очікуємо 201 Created)
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "A-100",
+  "name": "Цемент М400",
+  "unit": "мішок",
+  "quantity": 40
+}
+
+### 3. Перевірка валідації (очікуємо 400 Bad Request)
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "",
+  "name": "X",
+  "unit": "",
+  "quantity": -5
+}
+
+### Пагінація та пошук
+GET {{host}}/api/products?page=1&pageSize=10&search=Цемент

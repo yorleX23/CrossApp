@@ -189,3 +189,53 @@ dotnet run --project src/Cli -- import
 
   # Перевизначення секрету
   CROSSAPP_Integration__ApiKey=ci-test-key dotnet run --project src/Cli -- export
+
+
+  ## Веб-API (Лабораторна робота №10)
+
+RESTful веб-сервіс на базі **ASP.NET Core Minimal API** для управління каталогом товарів складу поверх доменного ядра `Core`.
+
+### Запуск веб-сервера
+
+dotnet run --project src/Api --urls http://localhost:5080
+
+Після запуску в режимі Development доступні:
+
+Інтерактивна документація (Scalar UI): http://localhost:5080/scalar/v1
+
+Специфікація OpenAPI (JSON): http://localhost:5080/openapi/v1.json
+
+Перевірка стану (Healthcheck): http://localhost:5080/health
+
+Основні ендпоінти (/api/products)
+GET /api/products?page=1&pageSize=20&search=... — отримання списку товарів із пагінацією та пошуком за назвою або артикулом ({ items, total }).
+
+POST /api/products — створення нового товару (201 Created + заголовок Location, 400 Bad Request при помилках валідації FluentValidation, 409 Conflict при дублікаті SKU).
+
+GET /api/products/low-stock?threshold=5 — отримання товарів із критичним залишком (quantity <= threshold).
+
+GET /api/products/{id} — отримання товару за ідентифікатором (200 OK або 404 Not Found).
+
+PUT /api/products/{id} — повне оновлення даних товару (200 OK, 400 Bad Request або 404 Not Found).
+
+DELETE /api/products/{id} — видалення товару (204 No Content або 404 Not Found).
+
+Приклади запитів (curl)
+Створення товару (201 Created):
+
+
+curl -i -X POST http://localhost:5080/api/products \
+  -H "Content-Type: application/json" \
+  -d '{"sku":"A-100","name":"Cement M400","unit":"bag","quantity":40}'
+
+
+Перевірка валідації (400 Bad Request):
+curl -i -X POST http://localhost:5080/api/products \
+  -H "Content-Type: application/json" \
+  -d '{"sku":"","name":"","unit":"","quantity":-1}'
+
+Пагінація та пошук:
+curl -i "http://localhost:5080/api/products?page=1&pageSize=10&search=Cement"
+
+Запуск тестів (юніт-тести ядра та інтеграційні тести API)
+dotnet test
