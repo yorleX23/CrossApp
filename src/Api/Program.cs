@@ -2,8 +2,11 @@ using Api;
 using Api.Contracts;
 using Api.Endpoints;
 using Core.Abstractions;
-using Core.Storage;
 using FluentValidation;
+using Infrastructure;
+using Infrastructure.Persistence;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,11 +14,31 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<DomainExceptionHandler>(); // Реєстрація обробника 409
-builder.Services.AddValidatorsFromAssemblyContaining<SaveProductRequestValidator>(); // Реєстрація FluentValidation
-builder.Services.AddSingleton<ICatalogStore, InMemoryCatalogStore>();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddValidatorsFromAssemblyContaining<SaveProductRequestValidator>();
+
+// Налаштування SQLite з абсолютним шляхом від ContentRootPath
+var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
+var csb = new SqliteConnectionStringBuilder(raw);
+if (!Path.IsPathRooted(csb.DataSource))
+{
+    var full = Path.Combine(builder.Environment.ContentRootPath, csb.DataSource);
+    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+    csb.DataSource = full;
+}
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
+builder.Services.AddScoped<ICatalogStore, EfCatalogStore>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    if (app.Environment.IsDevelopment())
+    {
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    }
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -34,4 +57,4 @@ app.MapProducts();
 
 app.Run();
 
-public partial class Program { } // Потрібно для WebApplicationFactory у тестах
+public partial class Program { }
