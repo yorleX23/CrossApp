@@ -239,3 +239,47 @@ curl -i "http://localhost:5080/api/products?page=1&pageSize=10&search=Cement"
 
 Запуск тестів (юніт-тести ядра та інтеграційні тести API)
 dotnet test
+
+
+## Постійне сховище на EF Core + SQLite (Лабораторна робота №11)
+
+Веб-API переведено на збереження даних у реляційну базу даних **SQLite** за допомогою **Entity Framework Core** через окремий інфраструктурний шар `src/Infrastructure` (`EfCatalogStore`), без зміни наявних HTTP-маршрутів та доменного ядра `Core`.
+
+### Конфігурація підключення до БД
+
+Рядок підключення задається у файлі `src/Api/appsettings.json` (або через змінну оточення `ConnectionStrings__AppDb`):
+
+```json
+{
+  "ConnectionStrings": {
+    "AppDb": "Data Source=data/app.db"
+  }
+}
+Відносний шлях до файлу БД автоматично перетворюється в абсолютний відносно ContentRootPath, а каталог data/ створюється автоматично при запуску. У режимі Development міграції застосовуються автоматично під час старту сервера (Database.Migrate()).
+
+Команди для роботи з міграціями EF Core
+Усі команди виконуються з кореневої директорії рішення:
+
+Створення нової міграції:
+
+Bash
+dotnet ef migrations add <MigrationName> --project src/Infrastructure --startup-project src/Api
+Застосування міграцій до бази даних (створення/оновлення таблиць):
+
+Bash
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+Перегляд списку міграцій:
+
+Bash
+dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
+Як скинути базу даних
+Щоб повністю очистити базу даних і перестворити схему з нуля:
+
+Видалити БД через CLI-інструмент EF Core або вручну видалити файл src/Api/data/app.db (разом із тимчасовими файлами *.db-shm, *.db-wal, якщо вони існують):
+
+Bash
+dotnet ef database drop --force --project src/Infrastructure --startup-project src/Api
+Заново застосувати міграції:
+
+Bash
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
