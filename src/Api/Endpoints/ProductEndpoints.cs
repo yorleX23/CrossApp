@@ -14,31 +14,39 @@ public static class ProductEndpoints
     {
         var group = app.MapGroup("/api/products").WithTags("Products");
 
-        // 1. GET списку всіх товарів
-        group.MapGet("/", (ICatalogStore store, int page = 1, int pageSize = 20, string? search = null) =>
-{
-    page = Math.Max(1, page);
-    pageSize = Math.Clamp(pageSize, 1, 100);
+        // 1. GET списку всіх товарів (з пошуком, сортуванням і пагінацією)
+        group.MapGet("/", (ICatalogStore store, int page = 1, int pageSize = 20, string? search = null, string? sort = null) =>
+        {
+            page = Math.Max(1, page);
+            pageSize = Math.Clamp(pageSize, 1, 100);
 
-    var query = store.List().AsEnumerable();
+            var query = store.List().AsEnumerable();
 
-    if (!string.IsNullOrWhiteSpace(search))
-    {
-        query = query.Where(p =>
-            p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-            p.Sku.Contains(search, StringComparison.OrdinalIgnoreCase));
-    }
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                query = query.Where(p =>
+                    p.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    p.Sku.Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
 
-    var filtered = query.ToList();
-    var total = filtered.Count;
-    var items = filtered
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .Select(ProductMappingExtensions.ToDto)
-        .ToList();
+            query = sort switch
+            {
+                "name" => query.OrderBy(p => p.Name),
+                "qty_asc" => query.OrderBy(p => p.Quantity),
+                "qty_desc" => query.OrderByDescending(p => p.Quantity),
+                _ => query.OrderBy(p => p.Sku)
+            };
 
-    return TypedResults.Ok(new PagedProductsResponse(items, total));
-});
+            var filtered = query.ToList();
+            var total = filtered.Count;
+            var items = filtered
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(ProductMappingExtensions.ToDto)
+                .ToList();
+
+            return TypedResults.Ok(new PagedProductsResponse(items, total));
+        });
 
         // Додатковий маршрут: товари з низьким залишком
         group.MapGet("/low-stock", (ICatalogStore store, int threshold = 5) =>
@@ -54,31 +62,31 @@ public static class ProductEndpoints
                 : TypedResults.NotFound());
 
         // 3. POST створення нового товару
-       group.MapPost("/", Results<Created<ProductDto>, ValidationProblem> (SaveProductRequest request, ICatalogStore store) =>
-{
-    if (store.List().Any(p => p.Sku.Equals(request.Sku.Trim(), StringComparison.OrdinalIgnoreCase)))
-        throw new DomainException($"Товар з артикулом '{request.Sku}' уже існує на складі.");
+        group.MapPost("/", Results<Created<ProductDto>, ValidationProblem> (SaveProductRequest request, ICatalogStore store) =>
+        {
+            if (store.List().Any(p => p.Sku.Equals(request.Sku.Trim(), StringComparison.OrdinalIgnoreCase)))
+                throw new DomainException($"Товар з артикулом '{request.Sku}' уже існує на складі.");
 
-    var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
-    var created = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
-    store.Add(created);
+            var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
+            var created = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
+            store.Add(created);
 
-    return TypedResults.Created($"/api/products/{created.Id}", ProductMappingExtensions.ToDto(created));
-})
-.AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
+            return TypedResults.Created($"/api/products/{created.Id}", ProductMappingExtensions.ToDto(created));
+        })
+        .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
         // 4. PUT повне оновлення товару
-      group.MapPut("/{id}", Results<Ok<ProductDto>, NotFound, ValidationProblem> (string id, SaveProductRequest request, ICatalogStore store) =>
-{
-    if (store.GetById(id) is null)
-        return TypedResults.NotFound();
+        group.MapPut("/{id}", Results<Ok<ProductDto>, NotFound, ValidationProblem> (string id, SaveProductRequest request, ICatalogStore store) =>
+        {
+            if (store.GetById(id) is null)
+                return TypedResults.NotFound();
 
-    var replacement = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
-    store.Update(replacement);
+            var replacement = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
+            store.Update(replacement);
 
-    return TypedResults.Ok(ProductMappingExtensions.ToDto(replacement));
-})
-.AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
+            return TypedResults.Ok(ProductMappingExtensions.ToDto(replacement));
+        })
+        .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
         // 5. DELETE видалення товару
         group.MapDelete("/{id}", Results<NoContent, NotFound> (string id, ICatalogStore store) =>

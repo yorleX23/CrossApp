@@ -1,0 +1,152 @@
+@page "/products"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ProductsApiClient Api
+@inject IJSRuntime JS
+
+<PageTitle>Каталог товарів складу</PageTitle>
+
+<h3>Каталог товарів складу</h3>
+
+<div class="row g-2 mb-3 align-items-center">
+    <div class="col-auto">
+        <a class="btn btn-primary" href="/products/new">+ Додати товар</a>
+    </div>
+    <div class="col-md-4">
+        <input class="form-control"
+               placeholder="Пошук за назвою або артикулом..."
+               @bind="searchText"
+               @bind:event="oninput" />
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary" @onclick="LoadAsync">Знайти</button>
+        @if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            <button class="btn btn-link" @onclick="ClearSearchAsync">Скинути</button>
+        }
+    </div>
+    <div class="col-auto ms-auto">
+        <select class="form-select" @bind="sortBy" @bind:after="LoadAsync">
+            <option value="sku">Сортувати: за артикулом</option>
+            <option value="name">Сортувати: за назвою</option>
+            <option value="qty_asc">Сортувати: залишок (зростання)</option>
+            <option value="qty_desc">Сортувати: залишок (спадання)</option>
+        </select>
+    </div>
+</div>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+else if (items is null)
+{
+    <p><em>Завантаження...</em></p>
+}
+else if (items.Count == 0)
+{
+    <p>Записів ще немає.</p>
+}
+else
+{
+    <table class="table table-bordered align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Артикул</th>
+                <th>Назва</th>
+                <th>Кількість</th>
+                <th>Од. виміру</th>
+                <th style="width: 210px;">Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in items)
+            {
+                var isLowStock = item.Quantity <= 5;
+                <tr class="@(isLowStock ? "table-warning" : "")">
+                    <td><strong>@item.Sku</strong></td>
+                    <td>@item.Name</td>
+                    <td>
+                        @item.Quantity
+                        @if (isLowStock)
+                        {
+                            <span class="badge bg-danger ms-2">Малий залишок</span>
+                        }
+                    </td>
+                    <td>@item.Unit</td>
+                    <td>
+                        <a class="btn btn-sm btn-outline-primary me-1" href="@($"/products/{item.Id}")">Редагувати</a>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(item)">Видалити</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ProductModel>? items;
+    private string? error;
+    private string searchText = "";
+    private string sortBy = "sku";
+    private CancellationTokenSource? cts;
+
+    private IEnumerable<ProductModel> SortedItems => sortBy switch
+    {
+        "name" => items!.OrderBy(x => x.Name),
+        "qty_asc" => items!.OrderBy(x => x.Quantity),
+        "qty_desc" => items!.OrderByDescending(x => x.Quantity),
+        _ => items!.OrderBy(x => x.Sku)
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = new CancellationTokenSource();
+
+        error = null;
+        try
+        {
+            items = await Api.ListAsync(searchText, sortBy, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Запит скасовано при переході зі сторінки або новому пошуку
+        }
+        catch (HttpRequestException)
+        {
+            error = "Api недоступний. Перевірте, чи запущено src/Api (порт 5080).";
+        }
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        searchText = "";
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(ProductModel item)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", $"Видалити товар «{item.Name}» ({item.Sku})?");
+        if (!confirmed)
+            return;
+
+        var result = await Api.DeleteAsync(item.Id);
+        if (!result.Ok)
+        {
+            error = result.Message;
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

@@ -1,0 +1,140 @@
+@page "/products/new"
+@page "/products/{Id}"
+@rendermode InteractiveServer
+@inject ProductsApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsNew ? "Новий товар" : "Редагування товару")</PageTitle>
+
+<h3>@(IsNew ? "Додавання нового товару" : "Редагування товару")</h3>
+
+@if (notFound)
+{
+    <div class="alert alert-warning">
+        Товар із таким ідентифікатором не знайдено. <a href="/products">Повернутися до списку</a>
+    </div>
+}
+else if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else if (model is null)
+{
+    <p><em>Завантаження...</em></p>
+}
+else
+{
+    @if (serverMessage is not null)
+    {
+        <div class="alert alert-danger">
+            <strong>@serverMessage</strong>
+            @if (serverErrors is not null && serverErrors.Count > 0)
+            {
+                <ul class="mb-0 mt-1">
+                    @foreach (var entry in serverErrors)
+                    {
+                        foreach (var msg in entry.Value)
+                        {
+                            <li><strong>@entry.Key:</strong> @msg</li>
+                        }
+                    }
+                </ul>
+            }
+        </div>
+    }
+
+    <EditForm Model="model" OnValidSubmit="SaveAsync" FormName="ProductForm" class="col-md-6">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">Артикул (SKU)</label>
+            <InputText class="form-control" @bind-Value="model.Sku" />
+            <ValidationMessage For="@(() => model.Sku)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Назва товару</label>
+            <InputText class="form-control" @bind-Value="model.Name" />
+            <ValidationMessage For="@(() => model.Name)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Одиниця виміру</label>
+            <InputText class="form-control" @bind-Value="model.Unit" />
+            <ValidationMessage For="@(() => model.Unit)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Кількість на складі</label>
+            <InputNumber class="form-control" @bind-Value="model.Quantity" />
+            <ValidationMessage For="@(() => model.Quantity)" />
+        </div>
+
+        <button type="submit" class="btn btn-success me-2" disabled="@saving">
+            @(saving ? "Збереження..." : "Зберегти")
+        </button>
+        <a class="btn btn-secondary" href="/products">Скасувати</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+    private ProductModel? model;
+    private bool notFound;
+    private bool saving;
+    private string? loadError;
+    private string? serverMessage;
+    private Dictionary<string, string[]>? serverErrors;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        notFound = false;
+        loadError = null;
+        serverMessage = null;
+        serverErrors = null;
+
+        if (IsNew)
+        {
+            model = new ProductModel();
+            return;
+        }
+
+        try
+        {
+            model = await Api.FindAsync(Id!);
+            if (model is null)
+                notFound = true;
+        }
+        catch (HttpRequestException)
+        {
+            loadError = "Api недоступний. Перевірте, чи запущено src/Api (порт 5080).";
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (model is null) return;
+
+        saving = true;
+        serverMessage = null;
+        serverErrors = null;
+
+        var result = IsNew
+            ? await Api.CreateAsync(model)
+            : await Api.UpdateAsync(model);
+
+        saving = false;
+
+        if (result.Ok)
+        {
+            Nav.NavigateTo("/products");
+            return;
+        }
+
+        serverMessage = result.Message;
+        serverErrors = result.Errors;
+    }
+}
