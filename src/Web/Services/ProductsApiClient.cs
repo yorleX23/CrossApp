@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Web.Contracts;
 
 namespace Web.Services;
@@ -11,19 +10,19 @@ public sealed class ProductsApiClient(HttpClient http)
     string? search = null,
     string? sort = null,
     CancellationToken ct = default)
-{
-    var query = new List<string> { "page=1", "pageSize=100" };
+    {
+        var query = new List<string> { "page=1", "pageSize=100" };
 
-    if (!string.IsNullOrWhiteSpace(search))
-        query.Add($"search={Uri.EscapeDataString(search)}");
+        if (!string.IsNullOrWhiteSpace(search))
+            query.Add($"search={Uri.EscapeDataString(search)}");
 
-    if (!string.IsNullOrWhiteSpace(sort))
-        query.Add($"sort={Uri.EscapeDataString(sort)}");
+        if (!string.IsNullOrWhiteSpace(sort))
+            query.Add($"sort={Uri.EscapeDataString(sort)}");
 
-    var url = $"api/products?{string.Join("&", query)}";
-    var result = await http.GetFromJsonAsync<PagedResponse>(url, ct);
-    return result?.Items ?? [];
-}
+        var url = $"api/products?{string.Join("&", query)}";
+        var result = await http.GetFromJsonAsync<PagedResponse>(url, ct);
+        return result?.Items ?? [];
+    }
     public async Task<ProductModel?> FindAsync(string id, CancellationToken ct = default)
     {
         using var response = await http.GetAsync($"api/products/{Uri.EscapeDataString(id)}", ct);
@@ -95,7 +94,7 @@ public sealed class ProductsApiClient(HttpClient http)
         {
             return new ApiResult(false, "Api недоступний. Перевірте, чи запущено src/Api.");
         }
-        
+
     }
     private sealed record PagedResponse(List<ProductModel> Items, int Total);
 }

@@ -1,6 +1,6 @@
-using Core;
 using System.Security.Cryptography;
 using Api.Contracts;
+using Core;
 using Core.Abstractions;
 using Core.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;

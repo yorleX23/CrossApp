@@ -1,15 +1,7 @@
-﻿using Core;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
+using Core;
 using Core.Abstractions;
 using Core.Configuration;
-using Core.Domain;
-using Core.Events;
 using Core.Reports;
 using Core.Services;
 using Core.Storage;
@@ -57,7 +49,7 @@ Console.WriteLine($"Файл даних: {resolvedDataPath}");
 Console.WriteLine(apiKey is null ? "ApiKey: не заданий" : $"ApiKey: присутній, довжина {apiKey.Length}");
 
 // 5. Обробка CLI команд
-var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
+var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "report-top";
 var items = service.All();
 
 switch (command)

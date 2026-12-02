@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Events;
@@ -32,9 +27,9 @@ public sealed class CatalogService(ICatalogStore store)
 
     // Основний імпорт з підтримкою IProgress (Додаткове 3)
     public async Task<int> ImportAsync(
-        ICatalogImporter importer, 
-        string path, 
-        IProgress<int>? progress = null, 
+        ICatalogImporter importer,
+        string path,
+        IProgress<int>? progress = null,
         CancellationToken ct = default)
     {
         var items = await importer.LoadAsync(path, progress, ct);
@@ -57,8 +52,8 @@ public sealed class CatalogService(ICatalogStore store)
 
     // Потоковий імпорт через await foreach (Додаткове 1)
     public async Task<int> ImportStreamAsync(
-        ICatalogImporter importer, 
-        string path, 
+        ICatalogImporter importer,
+        string path,
         CancellationToken ct = default)
     {
         var added = 0;
@@ -80,7 +75,7 @@ public sealed class CatalogService(ICatalogStore store)
 
     public void Receive(string id, int quantity)
     {
-        var product = _store.GetById(id) 
+        var product = _store.GetById(id)
             ?? throw new InvalidOperationException($"Немає запису з id={id}.");
         product.RegisterArrival(quantity);
         _store.Update(product);

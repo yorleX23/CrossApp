@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Core.Abstractions;
 using Core.Domain;
 
@@ -9,7 +6,7 @@ namespace Core.Storage;
 public sealed class InMemoryCatalogStore(IEnumerable<Product>? seed = null) : ICatalogStore
 {
     private readonly object _lock = new(); // Якщо .NET 8, заміни на: private readonly object _lock = new();
-    private readonly Dictionary<string, Product> _items = 
+    private readonly Dictionary<string, Product> _items =
         (seed ?? []).ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<Product> List()
@@ -19,7 +16,7 @@ public sealed class InMemoryCatalogStore(IEnumerable<Product>? seed = null) : IC
             return _items.Values.ToList();
         }
     }
-    
+
     public Product? GetById(string id)
     {
         lock (_lock)
@@ -27,7 +24,7 @@ public sealed class InMemoryCatalogStore(IEnumerable<Product>? seed = null) : IC
             return _items.GetValueOrDefault(id);
         }
     }
-    
+
     public void Update(Product item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -36,7 +33,7 @@ public sealed class InMemoryCatalogStore(IEnumerable<Product>? seed = null) : IC
             _items[item.Id] = item;
         }
     }
-    
+
     public bool Remove(string id)
     {
         lock (_lock)
@@ -52,7 +49,7 @@ public sealed class InMemoryCatalogStore(IEnumerable<Product>? seed = null) : IC
         {
             if (_items.ContainsKey(item.Id))
                 throw new InvalidOperationException($"Запис з id={item.Id} уже існує.");
-            
+
             _items.Add(item.Id, item);
         }
     }

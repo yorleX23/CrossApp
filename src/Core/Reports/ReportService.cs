@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Core.Domain; // Перевір, щоб тут був правильний namespace твого Product
 
 namespace Core.Reports;

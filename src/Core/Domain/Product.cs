@@ -1,4 +1,3 @@
-using System;
 using Core.Dto;
 
 namespace Core.Domain;
@@ -52,8 +51,8 @@ public sealed class Product
     }
 
     public ProductDto ToDto() => new(Id, Sku, Name, Unit, Quantity);
-    
-    public static Product FromDto(ProductDto dto) => 
+
+    public static Product FromDto(ProductDto dto) =>
         Create(dto.Id, dto.Sku, dto.Name, dto.Unit, dto.Quantity);
 
     public override string ToString() => $"{Id} [{Sku}] {Name} — {Quantity} {Unit}";

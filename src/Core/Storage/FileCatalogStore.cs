@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Core.Abstractions;
@@ -60,7 +56,7 @@ public sealed class FileCatalogStore : ICatalogStore
     {
         var dtos = _cache.Values.Select(p => new ProductDto(p.Id, p.Sku, p.Name, p.Unit, p.Quantity)).ToList();
         var tmp = _path + ".tmp";
-        
+
         var dir = Path.GetDirectoryName(_path);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
@@ -81,17 +77,17 @@ public sealed class FileCatalogStore : ICatalogStore
         return _cache.GetValueOrDefault(id);
     }
 
-    public void Add(Product product)
+    public void Add(Product item)
     {
         EnsureLoaded();
-        _cache[product.Id] = product;
+        _cache[item.Id] = item;
         Flush();
     }
 
-    public void Update(Product product)
+    public void Update(Product item)
     {
         EnsureLoaded();
-        _cache[product.Id] = product;
+        _cache[item.Id] = item;
         Flush();
     }
 
