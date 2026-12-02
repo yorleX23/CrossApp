@@ -41,7 +41,9 @@ var resolvedDataPath = storage.ResolveFullPath(AppContext.BaseDirectory);
 var apiKey = config["Integration:ApiKey"];
 
 // 3. Ініціалізація сервісу
+#pragma warning disable CS0618
 ICatalogStore store = new FileCatalogStore(resolvedDataPath);
+#pragma warning restore CS0618
 var service = new CatalogService(store);
 
 // 4. Обов'язковий вивід згідно з методичкою
