@@ -18,7 +18,7 @@ public sealed class ProductsApiTests(WebApplicationFactory<Program> factory)
         var newProduct = new SaveProductRequest(sku, "Тестова цегла", "шт", 50);
 
         // Act 1: POST
-        var postResponse = await _client.PostAsJsonAsync("/api/products", newProduct);
+        var postResponse = await _client.PostAsJsonAsync("/api/v1/products", newProduct);
 
         // Assert 1: 201 Created + заголовок Location
         Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
@@ -39,7 +39,7 @@ public sealed class ProductsApiTests(WebApplicationFactory<Program> factory)
     {
         var invalid = new SaveProductRequest("", "", "", -10);
 
-        var response = await _client.PostAsJsonAsync("/api/products", invalid);
+        var response = await _client.PostAsJsonAsync("/api/v1/products", invalid);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

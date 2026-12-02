@@ -19,13 +19,13 @@ public sealed class ProductsApiClient(HttpClient http)
         if (!string.IsNullOrWhiteSpace(sort))
             query.Add($"sort={Uri.EscapeDataString(sort)}");
 
-        var url = $"api/products?{string.Join("&", query)}";
+        var url = $"api/v1/products?{string.Join("&", query)}";
         var result = await http.GetFromJsonAsync<PagedResponse>(url, ct);
         return result?.Items ?? [];
     }
     public async Task<ProductModel?> FindAsync(string id, CancellationToken ct = default)
     {
-        using var response = await http.GetAsync($"api/products/{Uri.EscapeDataString(id)}", ct);
+        using var response = await http.GetAsync($"api/v1/products/{Uri.EscapeDataString(id)}", ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
@@ -34,17 +34,17 @@ public sealed class ProductsApiClient(HttpClient http)
     }
 
     public Task<ApiResult> CreateAsync(ProductModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "api/products", model, ct);
+        SendAsync(HttpMethod.Post, "api/v1/products", model, ct);
 
     public Task<ApiResult> UpdateAsync(ProductModel model, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"api/products/{Uri.EscapeDataString(model.Id)}", model, ct);
+        SendAsync(HttpMethod.Put, $"api/v1/products/{Uri.EscapeDataString(model.Id)}", model, ct);
 
     // Додаткове №1: видалення запису
     public async Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default)
     {
         try
         {
-            using var response = await http.DeleteAsync($"api/products/{Uri.EscapeDataString(id)}", ct);
+            using var response = await http.DeleteAsync($"api/v1/products/{Uri.EscapeDataString(id)}", ct);
             if (response.IsSuccessStatusCode)
                 return new ApiResult(true);
 

@@ -12,7 +12,7 @@ public static class ProductEndpoints
 {
     public static void MapProducts(this WebApplication app)
     {
-        var group = app.MapGroup("/api/products").WithTags("Products");
+        var group = app.MapGroup("/api/v1/products").WithTags("Products");
 
         // 1. GET списку всіх товарів (з пошуком, сортуванням і пагінацією)
         group.MapGet("/", (ICatalogStore store, int page = 1, int pageSize = 20, string? search = null, string? sort = null) =>
@@ -56,30 +56,40 @@ public static class ProductEndpoints
                 .ToList()));
 
         // 2. GET одного товару за Id
-        group.MapGet("/{id}", Results<Ok<ProductDto>, NotFound> (string id, ICatalogStore store) =>
+        group.MapGet("/{id}", Results<Ok<ProductDto>, ProblemHttpResult> (string id, ICatalogStore store) =>
             store.GetById(id) is { } found
                 ? TypedResults.Ok(ProductMappingExtensions.ToDto(found))
-                : TypedResults.NotFound());
+                : TypedResults.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Item not found",
+                    detail: $"Product with id '{id}' was not found."));
 
         // 3. POST створення нового товару
         group.MapPost("/", Results<Created<ProductDto>, ValidationProblem> (SaveProductRequest request, ICatalogStore store) =>
         {
             if (store.List().Any(p => p.Sku.Equals(request.Sku.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
                 throw new DomainException($"Товар з артикулом '{request.Sku}' уже існує на складі.");
+            }
 
             var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant();
             var created = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
             store.Add(created);
 
-            return TypedResults.Created($"/api/products/{created.Id}", ProductMappingExtensions.ToDto(created));
+            return TypedResults.Created($"/api/v1/products/{created.Id}", ProductMappingExtensions.ToDto(created));
         })
         .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
         // 4. PUT повне оновлення товару
-        group.MapPut("/{id}", Results<Ok<ProductDto>, NotFound, ValidationProblem> (string id, SaveProductRequest request, ICatalogStore store) =>
+        group.MapPut("/{id}", Results<Ok<ProductDto>, ProblemHttpResult, ValidationProblem> (string id, SaveProductRequest request, ICatalogStore store) =>
         {
             if (store.GetById(id) is null)
-                return TypedResults.NotFound();
+            {
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Item not found",
+                    detail: $"Product with id '{id}' was not found.");
+            }
 
             var replacement = Product.Create(id, request.Sku, request.Name, request.Unit, request.Quantity);
             store.Update(replacement);
@@ -89,9 +99,12 @@ public static class ProductEndpoints
         .AddEndpointFilter<ValidationFilter<SaveProductRequest>>();
 
         // 5. DELETE видалення товару
-        group.MapDelete("/{id}", Results<NoContent, NotFound> (string id, ICatalogStore store) =>
+        group.MapDelete("/{id}", Results<NoContent, ProblemHttpResult> (string id, ICatalogStore store) =>
             store.Remove(id)
                 ? TypedResults.NoContent()
-                : TypedResults.NotFound());
+                : TypedResults.Problem(
+                    statusCode: StatusCodes.Status404NotFound,
+                    title: "Item not found",
+                    detail: $"Product with id '{id}' was not found."));
     }
 }
