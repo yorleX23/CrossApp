@@ -480,3 +480,62 @@ dotnet run --project src/Cli -- report-top
 Зворотньо сумісні зміни (додавання необов'язкових полів або нових маршрутів) вносяться в межах v1.
 
 При необхідності несумісних змін (breaking changes — видалення/перейменування полів DTO, зміна типів чи семантики відповідей) створюється нова гілка маршрутів /api/v2/..., а v1 позначається як застаріла (deprecated) і підтримується протягом перехідного періоду до повного переведення клієнтів.
+
+
+
+# Запуск у Docker
+
+Уся система (`Api` + `Web`) запакована у multi-stage Docker-образи на базі `mcr.microsoft.com/dotnet/aspnet:8.0` та запускається однією командою через Docker Compose.
+
+### 1. Підготовка конфігурації
+За замовчуванням використовуються стандартні порти та ім'я бази даних. За потреби скопіюйте шаблон `.env.example` у `.env` і змініть параметри:
+```bash
+cp .env.example .env
+API_PORT — порт API на хості (за замовчуванням 8080).
+
+WEB_PORT — порт Blazor-інтерфейсу на хості (за замовчуванням 5090).
+
+DB_NAME — ім'я файлу SQLite у томі ./data (за замовчуванням app.db).
+
+2. Основні команди керування
+Збірка та запуск у фоновому режимі:
+
+Bash
+docker compose up --build -d
+Перевірка стану контейнерів та перегляд логів:
+
+Bash
+docker compose ps
+docker compose logs -f api
+Зупинка контейнерів (дані БД у ./data зберігаються):
+
+Bash
+docker compose down
+Повна зупинка з видаленням named volumes:
+
+Bash
+docker compose down -v
+3. Доступ до сервісів та робота мережі
+Web-інтерфейс (Blazor): http://localhost:5090
+
+REST API: http://localhost:8080/api/v1/products
+
+Health-check API: http://localhost:8080/health
+
+Усередині мережі Docker Compose контейнер web звертається до бекенду за внутрішнім DNS-іменем сервісу http://api:8080 (передається через змінну середовища Api__BaseUrl).
+
+Міграції БД: виконуються автоматично при старті контейнера api через Database.Migrate() у Program.cs, а сам файл SQLite зберігається на хості в каталозі ./data через bind mount (./data:/app/data).
+
+Якщо порт зайнятий на хості: змініть значення API_PORT або WEB_PORT у файлі .env (або ліву частину мапінгу ports у docker-compose.yml, наприклад "8081:8080") без перезбирання образів.
+
+
+---
+
+### Крок 3. Перевір `.gitignore` і зафіксуй коміт у гілці `feature/lab14`
+
+1. Виконай `git status` і переконайся, що у списку нових файлів **НЕМАЄ** `.env` та `data/app.db` (мають бути лише `Dockerfile`, `Dockerfile.web`, `.dockerignore`, `.env.example`, `docker-compose.yml`, `data/.gitkeep`, `src/Api/Program.cs`, `.gitignore`, `README.md`)[cite: 2, 6, 8].
+2. Закоміть і запуш гілку на GitHub:
+   ```bash
+   git add .
+   git commit -m "feat: containerize Api and Web with Docker Compose and persistent SQLite"
+   git push -u origin feature/lab14
